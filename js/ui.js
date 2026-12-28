@@ -102,6 +102,7 @@
   U.aviso = (t, mal, ha) => {
     if (!t) return; let c = document.querySelector('.avisos');
     if (!c) { c = document.createElement('div'); c.className = 'avisos'; c.setAttribute('role', 'status'); document.body.appendChild(c); }
+    if (ha) c.querySelectorAll('.aviso:has(button)').forEach(x => x.remove());
     const a = document.createElement('div'); a.className = 'aviso' + (mal ? ' mal' : ''); a.innerHTML = U.ic(mal ? 'circle-alert' : 'circle-check') + `<span>${e(t)}</span>`; if (ha) { const b = document.createElement('button'); b.type = 'button'; b.textContent = ha.t; b.title = ha.d || ha.t; b.onclick = () => { a.remove(); ha.f(); }; a.appendChild(b); } c.appendChild(a); while (c.children.length > 3) c.firstChild.remove();
     setTimeout(() => { a.classList.add('sale'); setTimeout(() => a.remove(), 160); }, mal || ha ? 6000 : 3000);
   };

@@ -5,7 +5,7 @@
     caja: ['1.1.1.01', 'Caja'], bancos: ['1.1.1.02', 'Bancos'], clientes: ['1.1.2.01', 'Clientes'], inv: ['1.1.3.01', 'Inventario de medicinas'], trans: ['1.1.3.02', 'Mercadería por recibir'], ivac: ['1.1.4.01', 'IVA crédito fiscal'], antic: ['1.1.5.01', 'Gastos pagados por anticipado'], mob: ['1.2.1.01', 'Mobiliario y equipo'], depac: ['1.2.1.02', 'Depreciación acumulada'],
     prov: ['2.1.1.01', 'Proveedores'], gpp: ['2.1.2.01', 'Gastos por pagar'], ivad: ['2.1.3.01', 'IVA débito fiscal'], ivap: ['2.1.3.02', 'IVA por pagar'], isrp: ['2.1.3.03', 'ISR por pagar'], igss: ['2.1.4.01', 'Cuotas del IGSS por pagar'], prest: ['2.1.4.02', 'Prestaciones laborales por pagar'],
     capital: ['3.1.1.01', 'Capital de los socios'], retiros: ['3.1.1.02', 'Retiros de los socios'], acum: ['3.1.2.01', 'Resultados acumulados'],
-    vex: ['4.1.1.01', 'Venta de medicina genérica'], vctl: ['4.1.1.02', 'Venta de medicina controlada'], vgr: ['4.1.1.03', 'Venta de medicina de marca'], vvit: ['4.1.1.04', 'Venta de vitaminas'], vcui: ['4.1.1.05', 'Venta de cuidado personal'], votr: ['4.1.1.06', 'Otras ventas'],
+    vex: ['4.1.1.01', 'Venta de medicina genérica'], vctl: ['4.1.1.02', 'Venta de medicina controlada'], vgr: ['4.1.1.03', 'Venta de medicina de marca'], vvit: ['4.1.1.04', 'Venta de vitaminas'], vcui: ['4.1.1.05', 'Venta de cuidado personal'], votr: ['4.1.1.06', 'Otras ventas'], intg: ['4.2.1.01', 'Intereses ganados'],
     costo: ['5.1.1.01', 'Costo de ventas'], perd: ['5.1.1.02', 'Pérdidas de inventario'], 'Devoluciones sobre compras': ['5.1.1.03', 'Devoluciones sobre compras'],
     Planilla: ['6.1.1.01', 'Planilla'], 'Cuotas patronales': ['6.1.1.02', 'Cuotas patronales'], 'Prestaciones laborales': ['6.1.1.03', 'Prestaciones laborales'],
     'Alquiler de locales': ['6.1.2.01', 'Alquiler de locales'], 'Energía eléctrica': ['6.1.2.02', 'Energía eléctrica'], 'Internet y teléfono': ['6.1.2.03', 'Internet y teléfono'], 'Reparaciones y mantenimiento': ['6.1.2.04', 'Reparaciones y mantenimiento'], 'Limpieza y vigilancia': ['6.1.2.05', 'Limpieza y vigilancia'],
@@ -23,6 +23,14 @@
     if (d.lado === 'venta') { const p = producto(i.d); if (p) return deProd(b, p.id); const x = (b.reg || REG)['iv:' + n0(i.d)]; return x || ''; }
     const x = porTexto(b, i.d); if (x && !(clase(x[0]) === 4)) return x[0];
     return b.reglas[d.quien] || (PRV.includes(d.quien) ? 'trans' : '');
+  }
+
+  const PISTAS = [[/refrigerador|computador|impresora|escritorio|estante|vitrina|mostrador|aire acondicionado|camara|monitor/, 'mob'], [/tableta|capsula|jarabe|ampolla|suspension|\b\d+ ?(mg|ml|mcg)\b|alcohol|gasa|jeringa|mascarilla/, 'trans'], [/seguro|suscripcion anual/, 'antic'], [/honorario|asesoria|legal|contable|auditoria/, 'Honorarios profesionales'], [/limpieza|vigilancia|seguridad|fumigacion/, 'Limpieza y vigilancia'], [/energia|electricidad/, 'Energía eléctrica'], [/internet|telefon|datos moviles/, 'Internet y teléfono'], [/alquiler|arrendamiento|renta de local/, 'Alquiler de locales'], [/volante|anuncio|publicidad|rotulo|manta/, 'Publicidad'], [/reparacion|mantenimiento|pintura|repuesto|instalacion/, 'Reparaciones y mantenimiento'], [/papel|bolsa|tinta|toner|sobre|empaque|etiqueta/, 'Papelería y empaque'], [/gasolina|diesel|combustible/, 'Combustible de reparto'], [/comision/, 'Comisiones bancarias']];
+  function sugiere(b, d, i) {
+    if (d.lado === 'venta') return /capacitacion|servicio|consulta|toma de|aplicacion/.test(n0(i.d)) ? { cta: 'votr', por: 'Es un servicio' } : { cta: i.ex ? 'vex' : 'vgr', por: i.ex ? 'Va sin IVA' : 'Lleva IVA' };
+    const an = b.docs.filter(x => x !== d && x.quien === d.quien && !x.anulada).flatMap(x => x.items).filter(x => x.cta).pop(); if (an && !d.gasto) return { cta: an.cta, por: 'Igual que la vez pasada' };
+    if (!d.gasto && producto(i.d)) return { cta: 'trans', por: 'Es un producto que usted vende' };
+    const t = n0(i.d), p = PISTAS.find(x => x[0].test(t) && !(d.gasto && clase(x[1]) !== 6)); return p ? { cta: p[1], por: `Dice ${t.match(p[0])[0]}` } : null;
   }
 
   const hijos = (n, t) => [...n.getElementsByTagName('*')].filter(x => x.localName === t), uno = (n, t) => hijos(n, t)[0], txt = (n, t) => { const x = uno(n, t); return x ? x.textContent.trim() : ''; }, dir = (n, t) => { const x = [...n.children].find(y => y.localName === t); return x ? x.textContent.trim() : ''; }, nu = s => { const x = parseFloat(String(s).replace(/,/g, '')); return isNaN(x) ? 0 : x; };
@@ -51,12 +59,15 @@
       F(3, 'FACT', 4, 'Librería', false, [['Papel bond carta, resma', 12, 540], ['Bolsa de papel kraft', 2000, 780]]),
       F(4, 'FCAM', 1, 'Servicio de limpieza', false, [['Limpieza mensual de cuatro sucursales', 1, 3360, { s: 1 }]]),
       F(5, 'FACT', 2, 'Despacho contable', false, [['Honorarios del mes', 1, 2800, { s: 1 }]]),
-      F(6, 'FCAM', 1, 'Clínica del barrio', true, [['Vitamina C 500 mg, caja de 100', 10, 1100], ['Acetaminofén 500 mg, caja de 100', 20, 880, { ex: 1 }], ['Capacitación de primeros auxilios', 1, 560, { s: 1 }]])
+      F(6, 'FCAM', 1, 'Clínica del barrio', true, [['Vitamina C 500 mg, caja de 100', 10, 1100], ['Acetaminofén 500 mg, caja de 100', 20, 880, { ex: 1 }], ['Capacitación de primeros auxilios', 1, 560, { s: 1 }]]),
+      F(7, 'FCAM', 1, 'Distribuidora E', false, [['Ácido fólico 5 mg, caja de 100', 60, 1320, { ex: 1 }], ['Alcohol en gel, 1 litro', 48, 1344]]),
+      F(8, 'FACT', 3, 'Tienda de tecnología', false, [['Impresora de etiquetas', 2, 2464]]),
+      F(9, 'FACT', 2, 'Taller gráfico', false, [['Volantes de temporada', 3000, 896], ['Diseño', 1, 336, { s: 1 }]])
     ];
   }
   const FUNC = [
-    ['subir', 'Subir facturas', 'Cargar los XML de compras y ventas'], ['reglas', 'Reglas propias', 'Decir a qué cuenta va cada producto o proveedor'], ['iva', 'IVA del mes', 'Cuánto se debe o queda a favor'], ['compven', 'Libros de compras y ventas', 'Factura por factura, con su IVA'],
+    ['subir', 'Subir facturas', 'Cargar los XML de compras y ventas'], ['reglas', 'Reglas propias', 'Decir a qué cuenta va cada producto o proveedor'], ['banco', 'Estado de cuenta', 'Comparar el banco con los libros'], ['iva', 'IVA del mes', 'Cuánto se debe o queda a favor'], ['compven', 'Libros de compras y ventas', 'Factura por factura, con su IVA'],
     ['mayor', 'Cuentas y saldos', 'Cuánto tiene cada cuenta'], ['cuentas', 'Crear cuentas', 'Agregar cuentas al catálogo'], ['manual', 'Partidas a mano', 'Depreciaciones, prestaciones e ISR'], ['estados', 'Estados financieros', 'Resultados y balance'], ['cierre', 'Aprobar el cierre', 'Dejar firme el mes terminado'], ['bajar', 'Descargar e imprimir', 'Sacar libros y estados del sistema']
   ];
-  g.F = { FUNC, CTAS, REG, AUX, TIPOS, cod, clase, claves, esBal, deProd, clasifica, producto, leer, signo, suma, ejemplos, n0, nit, r8 };
+  g.F = { FUNC, CTAS, REG, AUX, TIPOS, cod, clase, claves, esBal, deProd, clasifica, sugiere, producto, leer, signo, suma, ejemplos, n0, nit, r8 };
 })(window);

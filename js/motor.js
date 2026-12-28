@@ -155,6 +155,35 @@
   function aDia(b, f, v, s) { let d = b.dias.find(x => x.f === f && x.suc === v.suc); if (!d) { d = { f, suc: v.suc, v: 0, x: 0, c: 0, n: 0, e: 0, k: 0, cu: {} }; b.dias.push(d); } lineasEn(cuDe(d), v, s); d.v = r2(d.v + s * v.total); d.x = r2(d.x + s * v.exento); d.c = r4(d.c + s * v.costo); d.n += s; d.e = r2(d.e + s * pag(v, 'Efectivo')); d.k = r2(d.k + s * pag(v, 'Crédito')); }
   const listo = d => !d.anulada && d.items.every(i => i.cta), tDoc = d => d.tl || d.t, contraDe = d => d.forma === 'Crédito' ? d.lado === 'compra' ? 'prov' : 'clientes' : d.forma === 'Bancos' ? 'bancos' : 'caja', debeDoc = (b, l) => r2(b.docs.filter(d => d.lado === l && listo(d) && d.forma === 'Crédito' && !d.pago).reduce((a, d) => a + F.signo(d) * d.total, 0));
 
+  const sale = x => x.pg && x.pg.como === 'Efectivo' ? 'caja' : 'bancos', kPago = x => x.pg && x.pg.ref ? `r:${x.pg.como}|${B.limpia(x.pg.ref)}` : `p:${x.id}`, usados = b => new Set(b.banco.map(m => m.k).filter(Boolean)), nomP = id => PROV.find(v => v.id === id).nombre;
+  function enBanco(b, k) {
+    const j = {}, en = t => mesDe(t) === k, pon = (k, t, quien, txt, v, ref, hoy) => { v = r2(v); if (!v) return; if (j[k]) { j[k].v = r2(j[k].v + v); j[k].txt += `, ${txt}`; } else j[k] = { k, t, quien, txt, v, ref: ref || '', hoy: !!hoy }; };
+    b.transito.forEach(x => { j[x.k] = { ...x, hoy: false }; });
+    const local = b.historial.filter(v => v.local && v.estado === 'vigente' && en(v.t)), fu = (l, d) => l.filter(x => x.suc === d.suc && inicioDia(x.t) === d.f);
+    b.dias.forEach(d => { if (!en(d.f)) return; const lo = fu(local, d), q = f => lo.reduce((a, v) => a + f(v), 0), t = d.f + 18 * 3600000; pon(`tj:${d.suc}|${d.f}`, t, nomS(d.suc), 'Tarjetas y transferencias del día', d.v - d.e - d.k - q(v => v.total - pag(v, 'Efectivo') - pag(v, 'Crédito'))); const a = b.arqueos.find(x => x.suc === d.suc && x.f === d.f); pon(`dep:${d.suc}|${d.f}`, t, nomS(d.suc), 'Depósito del efectivo', d.e - q(v => pag(v, 'Efectivo')) - fu(b.salidas, d).reduce((a, x) => a + x.monto, 0) + fu(b.cierres_caja, d).reduce((a, x) => a + x.dif, 0), a && a.boleta); });
+    SUC.forEach(s => pon(`tj:${s.id}|${b.dia}`, b.dia + 18 * 3600000, s.corto, 'Tarjetas y transferencias de hoy', b.ventas.filter(v => v.suc === s.id && v.estado === 'vigente' && !v.local && en(v.t)).reduce((a, v) => a + v.total - pag(v, 'Efectivo') - pag(v, 'Crédito'), 0), '', true));
+    const paga = (x, t, quien, txt, v) => { if (en(t) && sale(x) === 'bancos') pon(kPago(x), t, quien, txt, v, x.pg && x.pg.ref); };
+    b.por_pagar.forEach(p => { if (p.pagado) paga(p, p.pago || p.recibida, nomP(p.prov), p.doc, -p.monto); }); b.gastos.forEach(g => { if (g.estado === 'pagada' && g.cta) paga(g, g.pago || g.t, g.quien, g.txt, -g.monto); });
+    b.docs.forEach(d => { if (!listo(d)) return; const v = (d.lado === 'venta' ? 1 : -1) * F.signo(d) * d.total, n = `Factura ${d.serie}-${d.num}`; if (d.pago) paga(d, Math.max(d.pago, tDoc(d)), d.quien, n, v); else if (d.forma === 'Bancos' && en(tDoc(d))) pon(`p:${d.id}`, tDoc(d), d.quien, n, v); });
+    fijosDe(b, k, Math.min(ahora(), new Date(+k.split('-')[0], +k.split('-')[1], 1).getTime() - 1)).forEach(g => pon(g.id, g.t, g.quien, g.txt, -g.monto)); const ia = b.iva_ant; if (ia && ia.pago) paga({ id: 'iva:' + ia.mes, pg: ia.pg }, ia.pago, 'SAT', 'IVA del mes anterior', -ia.monto);
+    b.socio_movimientos.forEach((x, i) => { if (en(x.t)) pon(`so:${i}`, x.t, b.socios.find(s => s.id === x.socio).nombre, x.tipo, x.tipo === 'Retiro' ? -x.monto : x.monto); }); b.manuales.forEach(x => { if (en(x.t)) pon(`mn:${x.id}`, x.t, 'Partida a mano', x.desc, x.l.reduce((a, y) => a + (y[0] === 'bancos' ? y[1] : 0), 0)); });
+    return Object.values(j).filter(x => x.v);
+  }
+  const suelto = m => !m.k && !m.cta, cerca = (m, x) => m.t - x.t > -4 * DIA && m.t - x.t < 10 * DIA;
+  function cuadrar(b) {
+    const us = usados(b), l = enBanco(b, b.apertura.mes).filter(x => !x.hoy && !us.has(x.k)), por = {}; let n = 0; l.forEach(x => { const c = Math.round(x.v * 100); (por[c] = por[c] || []).push(x); });
+    const pe = b.banco.filter(m => suelto(m) && !m.no), ig = m => (por[Math.round(m.v * 100)] || []).filter(x => !x.u), une = (m, x) => { x.u = true; m.k = x.k; m.con = `${x.quien}, ${x.txt}`.slice(0, 120); n++; };
+    pe.forEach(m => { const x = m.ref ? ig(m).filter(y => y.ref && B.igualRef(y.ref, m.ref)) : []; if (x.length === 1) une(m, x[0]); });
+    pe.filter(suelto).forEach(m => { const x = ig(m).filter(y => cerca(m, y) && !(y.ref && m.ref)); if (x.length === 1 && pe.filter(o => suelto(o) && o.v === m.v && cerca(o, x[0])).length === 1) une(m, x[0]); });
+    const rs = Object.keys(b.reg).filter(k => k.startsWith('bk:')); pe.filter(suelto).forEach(m => { const t = B.clave(m.d), k = rs.find(y => t === y.slice(3)); if (k && (claseDe(b, b.reg[k]) !== 4 || m.v > 0)) { m.cta = b.reg[k]; m.auto = true; n++; } });
+    return n;
+  }
+  const debidas = b => [...b.por_pagar.filter(p => !p.pagado).map(p => ({ id: p.id, quien: nomP(p.prov), txt: p.doc, v: -p.monto, t: p.recibida || 0 })), ...b.gastos.filter(g => g.estado === 'pagar' && g.cta).map(g => ({ id: g.id, quien: g.quien, txt: g.txt, v: -g.monto, t: g.t })), ...b.docs.filter(d => listo(d) && d.forma === 'Crédito' && !d.pago && F.signo(d) > 0).map(d => ({ id: d.id, quien: d.quien, txt: `Factura ${d.serie}-${d.num}`, v: d.lado === 'venta' ? d.total : -d.total, t: tDoc(d) })), ...(b.iva_ant && b.iva_ant.monto && !b.iva_ant.pago ? [{ id: 'iva', quien: 'SAT', txt: 'IVA del mes anterior', v: -b.iva_ant.monto, t: 0 }] : [])];
+  const suelta = (b, k) => b.banco.forEach(m => { if (m.k === k) { delete m.k; delete m.con; } });
+  function diaPago(b, d, desde) {
+    const h = ahoraDe(b), t = !d.t || inicioDia(d.t) === inicioDia(h) ? h : inicioDia(d.t) + 12 * 3600000; if (t > h) return { error: 'La fecha no puede ser futura.', en: 't' }; if (mesDe(t) < b.apertura.mes) return { error: 'Ese mes ya está cerrado.', en: 't' }; if (desde && inicioDia(t) < inicioDia(desde)) return { error: `La factura es del ${U.fecha(desde)}. No se pudo pagar antes.`, en: 't' }; return { t };
+  }
+  const pgDe = d => d.como ? { como: d.como, ref: d.como === 'Efectivo' ? '' : String(d.ref || '').trim().slice(0, 40) } : null, dicho = p => p ? ` con ${p.como.toLowerCase()}${p.ref ? ' ' + p.ref : ''}` : '';
   function libros(b, k, tope, cerrar) {
     const [y, m] = k.split('-').map(Number), i0 = new Date(y, m - 1, 1).getTime(), fin = new Date(y, m, 0).getDate(), en = t => t >= i0 && t <= tope;
     const P = [], S = { ...b.apertura.s }, U$ = Object.fromEntries(SUC.map(s => [s.id, { neto: 0, costo: 0, gasto: 0, otros: 0, gs: {}, vs: {} }]));
@@ -191,9 +220,9 @@
     pg.forEach(p => pagos.push([`${PROV.find(v => v.id === p.prov).nombre}, ${p.doc.toLowerCase()}`, p.monto])); gp.forEach(g => pagos.push([g.quien, g.monto])); fj.forEach(g => pagos.push([g.txt, g.monto]));
     const fn = fj.map(g => netoG(g.cta, g.monto)), sum = z => z.reduce((q, x) => q + x, 0);
     const tP = d => Math.max(d.pago || 0, tDoc(d)), dp = b.docs.filter(d => d.lado === 'compra' && listo(d) && d.pago && en(tP(d))), dcob = b.docs.filter(d => d.lado === 'venta' && listo(d) && d.pago && en(tP(d))), mD = l => l.reduce((a, d) => a + F.signo(d) * d.total, 0); dp.forEach(d => pagos.push([nomD(d), F.signo(d) * d.total]));
-    if (dcob.length) partida(tope, 'Cobros a clientes', [['bancos', mD(dcob)], ['clientes', -mD(dcob)]], dcob.map(d => [nomD(d), F.signo(d) * d.total]));
+    if (dcob.length) partida(tope, 'Cobros a clientes', [...dcob.map(d => [sale(d), F.signo(d) * d.total]), ['clientes', -mD(dcob)]], dcob.map(d => [nomD(d), F.signo(d) * d.total]));
     const ia = b.iva_ant && b.iva_ant.pago && en(b.iva_ant.pago) ? b.iva_ant.monto : 0; if (ia) pagos.push(['SAT, IVA del mes anterior', ia]);
-    partida(tope, 'Pagos', [['prov', sum(pg.concat(gp).map(p => p.monto)) + mD(dp)], ['gpp', sum(fn)], ['ivac', sum(fj.map((g, i) => g.monto - fn[i]))], ['ivap', ia], ['bancos', -(sum(pg.concat(gp).map(p => p.monto)) + mD(dp) + sum(fj.map(g => g.monto)) + ia)]], pagos);
+    partida(tope, 'Pagos', [['prov', sum(pg.concat(gp).map(p => p.monto)) + mD(dp)], ['gpp', sum(fn)], ['ivac', sum(fj.map((g, i) => g.monto - fn[i]))], ['ivap', ia], ...pg.concat(gp).map(p => [sale(p), -p.monto]), ...dp.map(d => [sale(d), -F.signo(d) * d.total]), ['bancos', -(sum(fj.map(g => g.monto)) + ia)]], pagos);
     const sa = b.salidas.filter(x => en(x.t)), cc = b.cierres_caja.filter(x => en(x.t)), ant = x => cerrar || inicioDia(x.t) < b.dia;
     if (sa.length) { partida(tope, 'Salidas de caja', [['menores', sum(sa.map(x => x.monto))], ['caja', -sum(sa.map(x => x.monto))]], sa.map(x => [`${nomS(x.suc)}, ${x.motivo.toLowerCase()}`, x.monto])); sa.forEach(x => U$[x.suc].otros = r2(U$[x.suc].otros + x.monto)); }
     if (cc.length) { partida(tope, 'Diferencias al cerrar caja', [['caja', sum(cc.map(x => x.dif))], ['difc', -sum(cc.map(x => x.dif))]], cc.map(x => [nomS(x.suc), x.dif])); cc.forEach(x => U$[x.suc].otros = r2(U$[x.suc].otros - x.dif)); }
@@ -203,6 +232,7 @@
     const sm = b.socio_movimientos.filter(x => en(x.t)), re = sum(sm.filter(x => x.tipo === 'Retiro').map(x => x.monto)), ap = sum(sm.filter(x => x.tipo !== 'Retiro').map(x => x.monto));
     partida(tope, 'Socios', [['retiros', re], ['capital', -ap], ['bancos', r2(ap - re)]], sm.map(x => [`${b.socios.find(s => s.id === x.socio).nombre}, ${x.tipo.toLowerCase()}`, x.monto]));
     b.manuales.filter(x => en(x.t)).forEach(x => { partida(x.t, x.desc, x.l.map(y => y.slice()), []); P[P.length - 1].man = x.id; x.l.forEach(([c, v]) => { if (!F.esBal(c) && claseDe(b, c) > 3) reparteN('', v, (o, w) => { o.gs[c] = r2((o.gs[c] || 0) + w); }); }); });
+    const bm = b.banco.filter(m => m.cta && en(m.tl || m.t)); if (bm.length) { partida(tope, 'Movimientos del banco', bm.flatMap(m => [['bancos', m.v], [m.cta, -m.v]]), bm.map(m => [m.d, m.v])); bm.forEach(m => { if (claseDe(b, m.cta) > 3) reparteN('', -m.v, (o, w) => { if (esIng(b, m.cta)) { o.vs[m.cta] = r2((o.vs[m.cta] || 0) - w); o.neto = r2(o.neto - w); } else o.gs[m.cta] = r2((o.gs[m.cta] || 0) + w); }); }); }
     const deb = r2(-(S.ivad || 0)), cre = r2(S.ivac || 0), cruza = Math.min(deb, cre), ivaPagar = r2(Math.max(0, deb - cre));
     const antes = { ...S };
     if (cerrar && deb) partida(tope, 'Regularización del IVA', [['ivad', deb], ['ivac', -cruza], ['ivap', -ivaPagar]], [['IVA de ventas', deb], ['IVA de compras y gastos', cre]]);
@@ -213,7 +243,7 @@
     const finS = { ...S }; pygK.forEach(c => delete finS[c]); finS.acum = r2((finS.acum || 0) - util$);
     const comprado = r2(sum(pp.map(p => p.monto)) + sum(fj.map(g => g.monto)) + sum(b.gastos.filter(g => en(g.t) && ['pagar', 'pagada'].includes(g.estado)).map(g => g.monto)) + sum(b.docs.filter(d => d.lado === 'compra' && !d.anulada && F.signo(d) > 0 && en(tDoc(d))).map(d => d.total)));
     const medD = dC.flatMap(d => d.items.filter(i => i.cta === 'trans').map(i => ({ ...i, s: F.signo(d) }))), mx = f => r2(medD.filter(f).reduce((a, i) => a + i.s * i.base, 0)), mi = r2(medD.reduce((a, i) => a + i.s * i.iva, 0)), dvx = r2(dV.reduce((a, d) => a + F.signo(d) * d.items.filter(i => i.ex).reduce((z, i) => z + i.base, 0), 0)), dvi = r2(sD(dV, 'iva')), dvt = r2(mD(dV));
-    const LC = [...pp.map((p, i) => ({ t: p.recibida, tipo: 'Factura', num: p.doc.replace('Factura ', ''), quien: PROV.find(v => v.id === p.prov).nombre, x: ci[i].x, g: ci[i].g, iva: ci[i].iva, v: p.monto, cta: 'inv' })), ...gs.map(g => { const n = r2(g.monto / 1.12); return { t: g.t, tipo: 'Gasto', num: g.id, quien: g.quien, x: 0, g: n, iva: r2(g.monto - n), v: g.monto, cta: g.cta }; }), ...fj.filter(g => g.cta !== 'Planilla').map(g => { const n = netoG(g.cta, g.monto); return { t: g.t, tipo: 'Gasto fijo', num: '', quien: g.quien, x: 0, g: n, iva: r2(g.monto - n), v: g.monto, cta: g.cta }; }), ...dC.map(d => { const s = F.signo(d), x = r2(s * d.items.filter(i => i.ex).reduce((a, i) => a + i.base, 0) + F.suma(d, 'ot')), iv = r2(F.suma(d, 'iva')); return { t: d.t, tipo: F.TIPOS[d.tipo], num: `${d.serie}-${d.num}`, quien: d.quien, x, g: r2(s * d.total - x - iv), iva: iv, v: r2(s * d.total), cta: d.items[0].cta, doc: d.id }; })].sort((x, y) => x.t - y.t);
+    const LC = [...pp.map((p, i) => ({ t: p.recibida, tipo: 'Factura', num: p.doc.replace('Factura ', ''), quien: PROV.find(v => v.id === p.prov).nombre, x: ci[i].x, g: ci[i].g, iva: ci[i].iva, v: p.monto, cta: 'inv', suc: p.suc })), ...gs.map(g => { const n = r2(g.monto / 1.12); return { t: g.t, tipo: 'Gasto', num: g.id, quien: g.quien, x: 0, g: n, iva: r2(g.monto - n), v: g.monto, cta: g.cta, suc: g.suc }; }), ...fj.filter(g => g.cta !== 'Planilla').map(g => { const n = netoG(g.cta, g.monto); return { t: g.t, tipo: 'Gasto fijo', num: '', quien: g.quien, x: 0, g: n, iva: r2(g.monto - n), v: g.monto, cta: g.cta }; }), ...dC.map(d => { const s = F.signo(d), x = r2(s * d.items.filter(i => i.ex).reduce((a, i) => a + i.base, 0) + F.suma(d, 'ot')), iv = r2(F.suma(d, 'iva')); return { t: d.t, tipo: F.TIPOS[d.tipo], num: `${d.serie}-${d.num}`, quien: d.quien, x, g: r2(s * d.total - x - iv), iva: iv, v: r2(s * d.total), cta: d.items[0].cta, doc: d.id, suc: d.suc }; })].sort((x, y) => x.t - y.t);
     return { ing: ingC, compras: LC, mes: k, tope, cerrado: !!cerrar, nIni: b.apertura.n0 || 0, P, S, ini: b.apertura.s, fin: finS, suc: U$, T, gastos: gasC, gasto, otros, neto: neto$, costo: r2(S.costo || 0), util: util$, comprado, iva: { x: r2(T.x + dvx), g: r2(T.g + dvt - dvx - dvi), deb: r2(-(antes.ivad || 0)), cre, cx: r2(sum(ci.map(c => c.x)) + mx(i => i.ex)), cg: r2(sum(ci.map(c => c.g)) + mx(i => !i.ex)), civa: r2(sum(ci.map(c => c.iva)) + mi), giva: r2(cre - (b.apertura.s.ivac || 0) - sum(ci.map(c => c.iva)) - mi), rem: r2(b.apertura.s.ivac || 0) }, ivaPagar, ivaFavor: r2(Math.max(0, cre - deb)), ventas: a.map(o => ({ s: o.s, n: o.n, x: o.x, g: o.g, iva: o.iva, v: o.v })).concat(dV.length ? [{ s: 'subidas', n: dV.length, x: dvx, g: r2(dvt - dvx - dvi), iva: dvi, v: dvt }] : []), espera: { n: espera.length, v: r2(sum(espera.map(v => v.total))), c: sum(espera.map(v => v.costo)) } };
   }
   function abrirLibros(b) {
@@ -246,8 +276,9 @@
     tres(b);
     b.version = VERSION; return b;
   }
-  const FUNC = () => Object.fromEntries(F.FUNC.map(x => [x[0], true])), veda = { subir: 'subir', regla: 'reglas', manual: 'manual', quitarManual: 'manual', cuentaNueva: 'cuentas', revIva: 'iva', aprobarMes: 'cierre' };
+  const FUNC = () => Object.fromEntries(F.FUNC.map(x => [x[0], true])), veda = { subir: 'subir', regla: 'reglas', manual: 'manual', subirBanco: 'banco', bancoEs: 'banco', bancoPaga: 'banco', bancoCta: 'banco', bancoSuelta: 'banco', quitarManual: 'manual', cuentaNueva: 'cuentas', revIva: 'iva', aprobarMes: 'cierre' };
   function fisc(b) {
+    b.banco = b.banco || []; b.estados = b.estados || []; b.transito = b.transito || [];
     if (b.sis4 === 2) return; b.sis4 = 2;
     b.docs = b.docs || []; b.manuales = b.manuales || []; b.ctas = b.ctas || []; b.reg = b.reg || { ...F.REG }; b.reglas = b.reglas || {}; if (!b.config.nit) b.config.nit = '0000000-0';
     b.rev = b.rev || {}; b.config.func = { ...FUNC(), ...(b.config.func || {}) };
@@ -300,7 +331,7 @@
     });
     const igual = mesDe(b.dia) === mesDe(h);
     b.empleados.forEach(e => { e.mes = igual ? r2(e.mes + b.ventas.filter(v => v.vendedor === e.id && v.estado === 'vigente').reduce((a, v) => a + v.total, 0)) : 0; e.entrada = 0; });
-    b.historial.push(...b.ventas); b.ventas = []; b.dia = h; if (cambia) b.docs.forEach(d => { if (!d.anulada && mesDe(tDoc(d)) <= mv && !d.items.every(i => i.cta)) d.tl = h; });
+    b.historial.push(...b.ventas); b.ventas = []; b.dia = h; if (cambia) { b.docs.forEach(d => { if (!d.anulada && mesDe(tDoc(d)) <= mv && !d.items.every(i => i.cta)) d.tl = h; }); const us = usados(b); b.transito = b.estados.some(e => mesDe(e.hasta) === mv) ? enBanco(b, mv).filter(x => !us.has(x.k)) : []; b.banco.forEach(m => { if (!m.k && !m.cta) m.tl = h; }); }
     if (cambia) { b.cierres.push(foto); b.compras_mes[mv] = foto.comprado; b.apertura = { mes: mesDe(h), s: foto.fin, n0: new Date(h).getFullYear() === +mv.split('-')[0] ? (foto.P.length ? foto.P[foto.P.length - 1].n + 1 : foto.nIni || 2) : 0 }; b.iva_ant = { mes: mv, monto: foto.ivaPagar, pago: 0 }; }
     return true;
   }
@@ -314,6 +345,7 @@
     if (!x) { x = sembrar(); try { const v = localStorage.getItem(CLAVE); if (v) { localStorage.removeItem(COPIA); const n = JSON.parse(v); if (n.config && n.config.nombre) x.config.nombre = n.config.nombre; localStorage.setItem('fd.base.anterior', v); } } catch (e) { cambia = false; } guardar(x); return x; }
     if (!x.sis3) { respaldar(x); tres(x); cambia = true; }
     if (x.sis4 !== 2) { respaldar(x); fisc(x); cambia = true; }
+    if (!x.banco) { fisc(x); cambia = true; }
     if (x.dia < hoyReal()) { respaldar(x); corte(x); cambia = true; }
     if (cambia) guardar(x);
     return x;
@@ -442,6 +474,7 @@
       return { txt: `Regla guardada${n + m ? `. ${plural(n + m, 'producto se clasificó', 'productos se clasificaron')}` : ''}` };
     },
     formaDoc(b, d) { const x = b.docs.find(y => y.id === d.id); if (!x || mesDe(tDoc(x)) < b.apertura.mes) return { error: 'Ese mes ya está cerrado.' }; if (x.pago) return { error: 'Ya está pagada. Su forma de pago no cambia.' }; if (d.forma === 'Crédito' && x.lado === 'venta' && x.nit === 'CF') return { error: 'Una venta a Consumidor final no puede quedar al crédito.' }; x.forma = d.forma; return { txt: `Forma de pago: ${d.forma === 'Crédito' ? 'al crédito' : d.forma.toLowerCase()}` }; },
+    sucDoc(b, d) { const x = b.docs.find(y => y.id === d.id); if (!x || mesDe(tDoc(x)) < b.apertura.mes) return { error: 'Ese mes ya está cerrado.' }; x.suc = d.suc || ''; return { txt: x.suc ? `Es de ${nomS(x.suc)}` : 'Es de toda la farmacia' }; },
     anularDoc(b, d) { const x = b.docs.find(y => y.id === d.id); if (!x || mesDe(tDoc(x)) < b.apertura.mes) return { error: 'Ese mes ya está cerrado.' }; if (x.recibida) return { error: 'Bodega ya recibió esta mercadería. Primero hay que corregir la entrada.' }; if (x.pago) return { error: 'Ya está pagada. No se puede marcar como anulada.' }; x.anulada = !x.anulada; return { txt: x.anulada ? 'Marcada como anulada. Salió de los libros.' : 'Vuelve a contar en los libros' }; },
     cuentaNueva(b, d) {
       const n = String(d.nombre || '').trim(), q = F.n0(n); if (!n) return { error: 'Escriba el nombre de la cuenta.' }; const ya = Object.values(F.CTAS).map(x => x[1]).concat(b.ctas.map(x => x.k)).find(x => F.n0(x) === q); if (ya || F.CTAS[n]) return { error: `Ya existe la cuenta ${ya || n}.` };
@@ -456,7 +489,35 @@
     funciones(b, d) { b.config.func = { ...b.config.func, ...d }; const k = Object.keys(d), x = F.FUNC.find(y => y[0] === k[0]); return { txt: k.length === 1 ? `${x[1]}: ${d[k[0]] ? 'encendida' : 'apagada'}` : 'Funciones guardadas' }; },
     quitarManual(b, d) { const x = b.manuales.find(y => y.id === d.id); if (!x) return { error: 'Esa partida ya no está.' }; if (mesDe(x.t) < b.apertura.mes) return { error: 'Ese mes ya está cerrado.' }; b.manuales = b.manuales.filter(y => y !== x); return { txt: `${x.id} quitada: ${x.desc}` }; },
     aprobarMes(b, d) { const c = b.cierres.find(x => x.mes === d.mes); if (!c || c.aprob) return { error: 'Este mes ya estaba aprobado.' }; c.aprob = ahoraDe(b); return { txt: 'Cierre aprobado' }; },
-    pagarIva(b) { if (!b.iva_ant || b.iva_ant.pago || !b.iva_ant.monto) return { error: 'Este IVA ya estaba pagado. No se duplicó nada.' }; b.iva_ant.pago = ahoraDe(b); return { txt: `Pago del IVA anotado por ${U.Q(b.iva_ant.monto)}` }; },
+    pagarIva(b, d) { const ia = b.iva_ant; if (!ia || ia.pago || !ia.monto) return { error: 'Este IVA ya estaba pagado. No se duplicó nada.' }; const f = diaPago(b, d); if (f.error) return f; const p = pgDe(d); if (p && p.como === 'Efectivo') return { error: 'El IVA se paga por el banco.' }; ia.pago = f.t; if (p) { ia.pg = p; suelta(b, kPago({ id: 'iva:' + ia.mes, pg: p })); } cuadrar(b); return { txt: `IVA pagado${dicho(p)}: ${U.Q(ia.monto)}` }; },
+    quitarPago(b, { id }) {
+      const iv = id === 'iva', x = iv ? b.iva_ant : b.docs.find(y => y.id === id) || b.gastos.find(y => y.id === id) || b.por_pagar.find(y => y.id === id), g = b.gastos.includes(x); if (!x || !x.pago) return { error: 'Esa factura no tiene pago anotado.' }; if (mesDe(x.pago) < b.apertura.mes) return { error: 'Ese mes ya está cerrado.' };
+      suelta(b, kPago({ id: iv ? 'iva:' + x.mes : x.id, pg: x.pg })); if (iv) x.pago = 0; else delete x.pago; delete x.pg; if (g) x.estado = 'pagar'; else if ('pagado' in x) x.pagado = false; return { txt: 'Pago quitado. Vuelve a estar pendiente.' };
+    },
+    clasVarios(b, d) {
+      let n = 0, nom = ''; for (const y of d.l) {
+        nom = ctaDe(b, y.cta)[1]; if (y.g) { const g = b.gastos.find(x => x.id === y.g); if (!g || g.cta) return { error: 'Este gasto ya tiene su cuenta.' }; if (claseDe(b, y.cta) !== 6) return { error: 'Un gasto va a una cuenta de gasto.' }; g.cta = y.cta; if (d.regla) b.reglas[g.quien] = y.cta; n++; continue; }
+        const x = b.docs.find(z => z.id === y.id), i = x && x.items[y.i]; if (!i) return { error: 'Esa factura ya no está.' }; if (mesDe(tDoc(x)) < b.apertura.mes) return { error: 'Ese mes ya está cerrado.' }; i.cta = y.cta; i.m = true; n++; if (d.regla === 'item') b.reg[(x.lado === 'venta' ? 'iv:' : 'it:') + F.n0(i.d)] = y.cta; if (d.regla === 'quien') b.reglas[x.quien] = y.cta;
+      }
+      const m = d.regla ? llena(b) : 0; if (b.banco.length) cuadrar(b); return { txt: `${d.l.length === 1 || new Set(d.l.map(x => x.cta)).size === 1 ? `Va a ${nom}` : `${plural(n, 'cosa clasificada', 'cosas clasificadas')}`}${m ? `. También se ${m === 1 ? 'clasificó 1 más' : `clasificaron ${m} más`}` : ''}` };
+    },
+    subirBanco(b, d) {
+      const hoy = ahoraDe(b), c = {}, ll = m => `${inicioDia(m.t)}|${m.v}|${B.limpia(m.ref)}|${F.n0(m.d)}`; b.banco.forEach(m => { const k = ll(m); c[k] = (c[k] || 0) + 1; }); let n = 0, ya = 0, viejo = 0, fut = 0; const ids = new Set();
+      d.movs.forEach(m => { if (mesDe(m.t) < b.apertura.mes) { viejo++; return; } if (m.t > hoy + DIA) { fut++; return; } const k = ll(m); if (c[k] > 0) { c[k]--; ya++; return; } const id = 'BK-' + pad(sig(b, 'bk'), 5); b.banco.push({ id, t: m.t, d: m.d, ref: m.ref, v: m.v }); ids.add(id); n++; });
+      if (!n && !ya) return { error: viejo ? 'Todo es de un mes ya cerrado.' : 'Sus fechas son futuras. Revise el archivo.' };
+      cuadrar(b); b.estados.push({ nombre: String(d.nombre || '').slice(0, 80), t: hoy, desde: d.desde, hasta: d.hasta, saldo: d.saldo == null ? null : d.saldo, n }); if (b.estados.length > 24) b.estados.shift();
+      const nu = b.banco.filter(m => ids.has(m.id)), falta = nu.filter(suelto).length; return { n, ya, viejo, fut, falta, bien: nu.length - falta, txt: n ? `${plural(n, 'movimiento nuevo', 'movimientos nuevos')} del banco` : 'Ese estado de cuenta ya estaba. No se duplicó nada.' };
+    },
+    bancoEs(b, d) { const m = b.banco.find(y => y.id === d.id), x = enBanco(b, b.apertura.mes).find(y => y.k === d.k); if (!m || !suelto(m) || !x || usados(b).has(d.k)) return { error: 'Ese movimiento ya cambió. Revise de nuevo.' }; if (Math.abs(x.v - m.v) >= .005) return { error: 'Los montos no son iguales.' }; m.k = x.k; m.con = `${x.quien}, ${x.txt}`.slice(0, 120); delete m.no; return { txt: `Cuadró con ${x.quien}` }; },
+    bancoPaga(b, d) {
+      const m = b.banco.find(y => y.id === d.id), x = debidas(b).find(y => y.id === d.paga); if (!m || !suelto(m) || !x) return { error: 'Ese movimiento ya cambió. Revise de nuevo.' }; if (Math.abs(x.v - m.v) >= .005) return { error: 'Los montos no son iguales.' };
+      const p = { id: d.paga, como: B.como(m.d), ref: m.ref, t: m.tl || m.t }, no = m.no; m.no = true; const r = d.paga === 'iva' ? OPS.pagarIva(b, p) : OPS.pagar(b, p); if (r.error) { if (!no) delete m.no; return r; } const o = d.paga === 'iva' ? { id: 'iva:' + b.iva_ant.mes, pg: b.iva_ant.pg } : b.docs.find(y => y.id === d.paga) || b.gastos.find(y => y.id === d.paga) || b.por_pagar.find(y => y.id === d.paga); m.k = kPago(o); m.con = `${x.quien}, ${x.txt}`; delete m.no; return { txt: `Pago de ${x.quien} anotado y cuadrado` };
+    },
+    bancoCta(b, d) {
+      const m = b.banco.find(y => y.id === d.id); if (!m || !suelto(m)) return { error: 'Ese movimiento ya cambió. Revise de nuevo.' }; if (!d.cta || F.AUX.includes(d.cta) || d.cta === 'bancos') return { error: 'Elija otra cuenta.' }; if (mesDe(m.tl || m.t) < b.apertura.mes) return { error: 'Ese mes ya está cerrado.' };
+      m.cta = d.cta; delete m.no; let n = 0; if (d.regla && B.clave(m.d)) { b.reg['bk:' + B.clave(m.d)] = d.cta; n = cuadrar(b); } return { txt: `Va a ${ctaDe(b, d.cta)[1]}${n ? `. También ${plural(n, 'movimiento más', 'movimientos más')}` : ''}` };
+    },
+    bancoSuelta(b, d) { const m = b.banco.find(y => y.id === d.id); if (!m || suelto(m)) return { error: 'Ese movimiento no está cuadrado.' }; if (mesDe(m.tl || m.t) < b.apertura.mes) return { error: 'Ese mes ya está cerrado.' }; delete m.k; delete m.con; delete m.cta; delete m.auto; m.no = true; return { txt: 'Vuelve a estar por revisar' }; },
     contar(b, d) {
       const t = ahoraDe(b), antes = valorDe(b, d.suc); let n = 0;
       d.lineas.forEach(({ prod: p, cant }) => { const hay = existencia(b, p, d.suc), dif = cant - hay; b.conteos.push({ t, suc: d.suc, prod: p, sistema: hay, contado: cant }); if (!dif) return; n++; b.faltantes = b.faltantes.filter(f => !(f.prod === p && f.suc === d.suc)); const ls = lotesDe(b, p, d.suc).filter(x => util(x, t)).sort((x, y) => x.vence - y.vence); let suma = ls.reduce((a, l) => a + l.cant, 0), falta = cant - suma; if (falta >= 0) { const z = ls[ls.length - 1] || b.lotes.find(l => l.prod === p && l.suc === d.suc && util(l, t)); if (z) z.cant += falta; } else for (const l of ls) { const q = Math.min(l.cant, -falta); l.cant -= q; falta += q; if (!falta) break; } mover(b, { prod: p, suc: d.suc, lote: 'Conteo', tipo: 'Conteo', cant: dif, ref: d.motivo || 'Conteo físico' }); });
@@ -491,7 +552,14 @@
       b.lotes.push({ id: 'l' + (b.lotes.length + 1), prod: l.prod, suc: l.suc, lote: d.lote, vence: d.vence, cant: c, costo: l.costo, prov: l.prov }); mover(b, { prod: l.prod, suc: l.suc, lote: d.lote, tipo: 'Cambio', cant: c, ref: 'Lote nuevo' });
       return { txt: 'Cambio recibido. El lote nuevo ya se puede vender.' };
     },
-    pagar(b, d) { const dd = b.docs.find(x => x.id === d.id); if (dd) { if (dd.pago || dd.anulada || dd.forma !== 'Crédito') return { error: 'Este pago ya estaba anotado. No se duplicó nada.' }; dd.pago = ahoraDe(b); return { txt: `${dd.lado === 'compra' ? 'Pago' : 'Cobro'} anotado por ${U.Q(dd.total)}` }; } const g = b.gastos.find(x => x.id === d.id), p = g || b.por_pagar.find(x => x.id === d.id); if (!p || (g ? g.estado !== 'pagar' : p.pagado)) return { error: 'Este pago ya estaba anotado. No se duplicó nada.' }; if (g) g.estado = 'pagada'; else p.pagado = true; p.pago = ahoraDe(b); return { txt: `Pago anotado por ${U.Q(p.monto)}` }; },
+    pagar(b, d) {
+      const ya = { error: 'Este pago ya estaba anotado. No se duplicó nada.' }, x = b.docs.find(y => y.id === d.id) || b.gastos.find(y => y.id === d.id) || b.por_pagar.find(y => y.id === d.id), doc = b.docs.includes(x), g = b.gastos.includes(x);
+      if (!x || (doc ? x.pago || x.anulada || x.forma !== 'Crédito' : g ? x.estado !== 'pagar' : x.pagado)) return ya;
+      const f = diaPago(b, d, doc ? tDoc(x) : g ? x.t : x.recibida); if (f.error) return f; const p = pgDe(d), v = doc ? x.total : x.monto, cob = doc && x.lado === 'venta';
+      if (p && p.como === 'Efectivo' && !cob) { const hay = r2(libros(b, mesDe(ahora()), ahora()).S.caja || 0); if (v > hay) return { error: `En Caja hay ${U.Q(Math.max(0, hay))}. No alcanza.`, en: 'como' }; }
+      if (p) suelta(b, kPago({ id: x.id, pg: p })); x.pago = f.t; if (p) x.pg = p; if (g) x.estado = 'pagada'; else if (!doc) x.pagado = true; if (b.banco.length) cuadrar(b);
+      return { txt: `${cob ? 'Cobrada' : 'Pagada'}${dicho(p)}: ${U.Q(v)}` };
+    },
     autorizar(b, d) { const a = b.autorizaciones.find(x => x.id === d.id); if (!a || a.estado !== 'pendiente') return { error: 'Ya fue resuelta por otro socio.' }; a.estado = d.ok ? 'aprobada' : 'rechazada'; a.res = ahoraDe(b); const o = b.ordenes.find(x => x.id === a.orden); if (o) o.estado = d.ok ? 'pedida' : 'rechazada'; const g = b.gastos.find(x => x.id === a.gasto); if (g) g.estado = d.ok ? 'pagar' : 'rechazada'; if (a.retiro && d.ok) b.socio_movimientos.push({ t: ahoraDe(b), ...a.retiro }); return { txt: `${a.tipo}: ${d.ok ? 'aprobada' : 'rechazada'}` }; },
     socioMov(b, d) { if (d.pide) { b.autorizaciones.push({ id: 'au' + sig(b, 'au'), t: ahoraDe(b), tipo: 'Retiro mayor a lo disponible', txt: `${b.socios.find(s => s.id === d.mov.socio).nombre} pide un retiro`, monto: d.mov.monto, pide: 'Socios', estado: 'pendiente', retiro: d.mov }); return { txt: 'El retiro espera la autorización de los otros socios' }; } b.socio_movimientos.push({ t: ahoraDe(b), ...d.mov }); return { txt: `${d.mov.tipo} de ${U.Q(d.mov.monto)} anotado` }; },
     entrada(b, d) { const e = b.empleados.find(x => x.id === d.id); e.entrada = ahoraDe(b); return { txt: `Entrada de ${e.nombre} marcada` }; },
@@ -551,6 +619,28 @@
     vista: (p, s) => { const r = db.red[s]; return Math.max(0, r.ok ? existencia(db, p, s) : r.foto[p]); },
     libros: k => { const h = mesDe(ahora()); return !k || k === h ? libros(db, h, ahora()) : db.cierres.find(c => c.mes === k); },
     meses: () => [mesDe(ahora()), ...db.cierres.map(c => c.mes).reverse()],
+    debidas: () => debidas(db), dicho,
+    pagos() {
+      const k = db.apertura.mes, l = [], en = t => mesDe(t) === k, pon = (id, x, t, quien, txt, v, cob) => l.push({ id, t, quien, txt, v, cob, pg: x.pg || null, banco: db.banco.some(m => m.k === kPago({ id: id === 'iva' ? 'iva:' + x.mes : x.id, pg: x.pg })) });
+      db.por_pagar.forEach(p => { if (p.pagado && en(p.pago || p.recibida)) pon(p.id, p, p.pago || p.recibida, nomP(p.prov), p.doc, p.monto); }); db.gastos.forEach(g => { if (g.estado === 'pagada' && en(g.pago || g.t)) pon(g.id, g, g.pago || g.t, g.quien, g.txt, g.monto); });
+      db.docs.forEach(d => { if (d.pago && !d.anulada && en(d.pago)) pon(d.id, d, d.pago, d.quien, `Factura ${d.serie}-${d.num}`, d.total, d.lado === 'venta'); }); const ia = db.iva_ant; if (ia && ia.pago && ia.monto && en(ia.pago)) pon('iva', ia, ia.pago, 'SAT', 'IVA del mes anterior', ia.monto);
+      return l.sort((x, y) => y.t - x.t);
+    },
+    banco() {
+      const k = db.apertura.mes, us = usados(db), l = enBanco(db, k), fal = l.filter(x => !us.has(x.k)), mv = db.banco.filter(m => mesDe(m.tl || m.t) === k), de = debidas(db), ig = (x, m) => Math.abs(x.v - m.v) < .005, sum = z => r2(z.reduce((a, x) => a + x.v, 0));
+      const pend = mv.filter(suelto).map(m => ({ m, paga: de.filter(x => ig(x, m)), libros: fal.filter(x => ig(x, m) && !x.hoy), sug: B.sugiere(m) })), es = db.estados.filter(e => mesDe(e.hasta) === k), con = es.filter(e => e.saldo != null).sort((a, z) => a.hasta - z.hasta || a.t - z.t).pop();
+      const o = { hay: es.length > 0 || mv.length > 0, estados: es, mv, pend, falta: fal, bien: mv.filter(m => !suelto(m)), ult: es.length ? Math.max(...es.map(e => e.hasta)) : 0 };
+      if (con) { const li = libros(db, k, ahora()).S.bancos || 0, tr = sum(fal), nu = sum(pend.map(x => x.m)); o.con = { libros: r2(li), transito: tr, nuevos: nu, espera: r2(li - tr + nu), banco: con.saldo, dif: r2(con.saldo - (li - tr + nu)) }; }
+      return o;
+    },
+    ejemploBanco() {
+      const b = db, k = b.apertura.mes, im = new Date(b.dia); im.setDate(1); const i0 = im.getTime() + 12 * 3600000, h = t => { let x = 7; for (const c of t) x = (x * 31 + c.charCodeAt(0)) % 8999999; return String(1000000 + x); }, PA = 'TRANSFERENCIA A PROVEEDOR', antes = b.banco.find(m => m.d === PA), dia = n => Math.max(i0, b.dia - n * DIA + 12 * 3600000);
+      let l = enBanco(b, k).filter(x => !x.hoy && x.t < b.dia && !(antes && antes.k === x.k)); const dp = l.filter(x => x.k.startsWith('dep:')).sort((x, y) => y.t - x.t || x.k.localeCompare(y.k)).slice(0, 2); l = l.filter(x => !dp.includes(x));
+      const D$ = x => x.k.startsWith('tj:') ? 'LIQUIDACION DE TARJETAS' : x.k.startsWith('dep:') ? 'DEPOSITO EN EFECTIVO' : x.v > 0 ? 'ABONO EN CUENTA' : x.txt.startsWith('Planilla') ? 'PAGO DE PLANILLA' : 'PAGO ELECTRONICO', fs = l.map(x => ({ t: Math.max(i0, x.t), d: D$(x), ref: x.ref || h(x.k), v: x.v })), pe = b.por_pagar.filter(p => !p.pagado && inicioDia(p.recibida || 0) <= dia(2)).sort((x, y) => x.vence - y.vence)[0];
+      if (antes) fs.push({ t: antes.t, d: PA, ref: antes.ref, v: antes.v }); else if (pe) fs.push({ t: dia(2), d: PA, ref: h(pe.id), v: -pe.monto });
+      fs.push({ t: dia(3), d: 'COMISION POR MANEJO DE CUENTA', ref: h('com' + k), v: -75 }, { t: dia(1), d: 'INTERESES GANADOS', ref: h('int' + k), v: 118.42 }, { t: dia(2), d: 'COMPRA CON TARJETA FERRETERIA', ref: h('fer' + k), v: -385 }, { t: dia(1), d: 'DEBITO AUTOMATICO SERVICIO', ref: h('deb' + k), v: -640 }); fs.sort((x, y) => x.t - y.t);
+      let s = r2((b.apertura.s.bancos || 0) - b.transito.reduce((a, x) => a + x.v, 0)); return ['Fecha,Descripción,Referencia,Débito,Crédito,Saldo', ...fs.map(f => { s = r2(s + f.v); return [U.fecha(f.t), f.d, f.ref, f.v < 0 ? (-f.v).toFixed(2) : '', f.v > 0 ? f.v.toFixed(2) : '', s.toFixed(2)].join(','); })].join('\r\n');
+    },
     cuadre() { const l = libros(db, mesDe(ahora()), ahora()), deb = r2(l.P.reduce((a, p) => a + p.l.reduce((z, x) => z + Math.max(0, x[1]), 0), 0)), hab = r2(l.P.reduce((a, p) => a - p.l.reduce((z, x) => z + Math.min(0, x[1]), 0), 0)), tr = db.traslados.filter(t => t.estado === 'camino').reduce((a, t) => a + t.van.reduce((z, x) => z + x.cant * x.costo, 0), 0), pr = db.por_pagar.filter(p => !p.pagado).reduce((a, p) => a + p.monto, 0) + db.gastos.filter(g => g.estado === 'pagar' && g.cta).reduce((a, g) => a + g.monto, 0) + debeDoc(db, 'compra'); return [['Debe igual a haber', deb, hab], ['Inventario en libros y por lote', r2(l.S.inv), r2(valorDe(db) + tr + l.espera.c)], ['Proveedores y facturas por pagar', r2(-(l.S.prov || 0)), r2(pr)], ['Clientes y saldos al crédito', r2(l.S.clientes || 0), r2(debeDoc(db, 'venta') + db.clientes.reduce((a, c) => a + c.saldo, 0) - todas(db).filter(v => v.local && v.forma === 'Crédito').reduce((a, v) => a + v.total, 0))]]; },
     pendientes: s => todas(db).filter(v => v.local && (!s || v.suc === s)),
     compras() {

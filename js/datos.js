@@ -65,7 +65,7 @@
   ];
   const MOD = {
     inicio: { t: 'Hoy', ic: 'house', d: 'Lo que falta hoy' }, mostrador: { t: 'Vender', ic: 'scan-barcode', d: 'Buscar, cobrar y facturar' }, caja: { t: 'Cobrar', ic: 'banknote', d: 'Cobros y cierre' },
-    facturas: { t: 'Facturas', ic: 'receipt', d: 'Facturas y notas de crédito' }, domicilios: { t: 'Domicilios', ic: 'bike', d: 'Pedidos por entregar' }, inventario: { t: 'Existencias', ic: 'boxes', d: 'Productos, lotes y conteo' }, compras: { t: 'Compras', ic: 'truck', d: 'Pedidos y por pagar' },
+    facturas: { t: 'Facturas', ic: 'receipt', d: 'Facturas y notas de crédito' }, domicilios: { t: 'Domicilios', ic: 'bike', d: 'Pedidos por entregar' }, inventario: { t: 'Inventario', ic: 'boxes', d: 'Qué hay, qué falta y qué vence' }, compras: { t: 'Compras', ic: 'truck', d: 'Pedidos y por pagar' },
     recetas: { t: 'Recetas', ic: 'clipboard-list', d: 'Validar y controlados' }, asistente: { t: 'Asistente', ic: 'stethoscope', d: 'Qué ofrecer y cuándo no' }, clientes: { t: 'Clientes', ic: 'users', d: 'Puntos y crédito' },
     equipo: { t: 'Equipo', ic: 'user-round', d: 'Horarios y permisos' }, socios: { t: 'Socios', ic: 'pie', d: 'Lo de cada socio' }, reportes: { t: 'Reportes', ic: 'chart-column', d: 'Ventas y ganancia' },
     libros: { t: 'Libros', ic: 'scroll-text', d: 'Resultados, partidas e IVA' }, mes: { t: 'Mes contable', ic: 'book-open-check', d: 'La contabilidad, por pasos' }, control: { t: 'Control', ic: 'circle-check', d: 'El cierre de cada día' }, detalle: { t: 'Por sucursal', ic: 'store', d: 'Una sucursal a fondo' }, sucursales: { t: 'Conexión', ic: 'wifi', d: 'Quién tiene internet' }, ajustes: { t: 'Ajustes', ic: 'settings', d: 'Nombre, límites y pantalla' }
@@ -81,14 +81,14 @@
     { id: 'conta', t: 'Contabilidad', ic: 'landmark', d: 'Una sola, controla las cuatro', p: ['conta', 'admin', 'socio'] }
   ];
   const PUESTOS = [
-    { id: 'admin', t: 'Administración', ic: 'store', yo: 'Administrador 1', d: 'Ve toda la farmacia y lo que falta resolver hoy', m: Object.keys(MOD) },
-    { id: 'mostrador', t: 'Mostrador', ic: 'scan-barcode', d: 'Busca, vende, manda a caja o cobra ahí mismo', m: ['mostrador', 'clientes', 'domicilios', 'asistente'] },
+    { id: 'admin', t: 'Administración', ic: 'store', yo: 'Administrador 1', d: 'Ve todo y resuelve lo del día', m: Object.keys(MOD) },
+    { id: 'mostrador', t: 'Mostrador', ic: 'scan-barcode', d: 'Busca, vende y cobra', m: ['mostrador', 'clientes', 'domicilios', 'asistente'] },
     { id: 'caja', t: 'Caja', ic: 'banknote', d: 'Cobra, factura y cierra el turno', m: ['caja', 'facturas', 'domicilios'] },
-    { id: 'socio', t: 'Socio', ic: 'pie', yo: 'Socio 1', d: 'Ve el resultado, su parte y lo que debe autorizar', m: ['socios', 'detalle', 'libros', 'reportes', 'compras', 'inventario', 'sucursales', 'facturas'] },
-    { id: 'regente', t: 'Regente', ic: 'shield-check', d: 'Valida recetas, controlados y cadena de frío', m: ['recetas', 'asistente', 'inventario', 'clientes'] },
-    { id: 'bodega', t: 'Bodega', ic: 'boxes', d: 'Lleva lotes, vencimientos, pedidos y conteo', m: ['inventario', 'compras'] },
+    { id: 'socio', t: 'Socio', ic: 'pie', yo: 'Socio 1', d: 'Ve su parte y autoriza', m: ['socios', 'detalle', 'libros', 'reportes', 'compras', 'inventario', 'sucursales', 'facturas'] },
+    { id: 'regente', t: 'Regente', ic: 'shield-check', d: 'Valida recetas y controlados', m: ['recetas', 'asistente', 'inventario', 'clientes'] },
+    { id: 'bodega', t: 'Bodega', ic: 'boxes', d: 'Recibe, repone, cuenta y pide', m: ['inventario', 'compras'] },
     { id: 'reparto', t: 'Repartidor', ic: 'bike', d: 'Entrega y cobra en la ruta', m: ['domicilios'] },
-    { id: 'conta', t: 'Contabilidad', ic: 'landmark', yo: 'Contador 1', d: 'Controla las cuatro sucursales, libros e IVA', m: ['mes', 'control', 'detalle', 'sucursales', 'libros', 'socios', 'compras', 'reportes'] }
+    { id: 'conta', t: 'Contabilidad', ic: 'landmark', yo: 'Contador 1', d: 'Controla las cuatro y los libros', m: ['mes', 'control', 'detalle', 'sucursales', 'libros', 'socios', 'compras', 'reportes'] }
   ];
   const CHOQUES = [
     [['Ibuprofeno', 'Diclofenaco', 'Naproxeno'], ['Losartán', 'Enalapril'], 'El antiinflamatorio puede bajar el efecto de la medicina para la presión.'],
