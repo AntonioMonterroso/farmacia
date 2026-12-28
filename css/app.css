@@ -608,3 +608,12 @@ textarea { border-radius: 16px; padding: 13px 15px; min-height: 112px; line-heig
 @media (max-width: 860px) { .capa.sale .hoja { opacity: 1; transform: translateY(100%); } }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; animation-timing-function: var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .capa.sale .hoja, .mapa-m.sale, .aviso.sale { transform: none; } .capa.sale .hoja { opacity: 0; } .hoja { animation: velo 160ms var(--ease-out); } }
+.ef, .bal .ef { grid-template-columns: minmax(0, 1fr) repeat(var(--n, 1), max-content); gap: 10px 16px; } .ef .num { white-space: nowrap; } .ef > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.estado[style*="--n:5"] { display: grid; grid-template-columns: minmax(150px, 1fr) repeat(var(--n), minmax(max-content, 126px)); column-gap: 16px; } .estado[style*="--n:5"] > * { grid-column: 1 / -1; } .estado[style*="--n:5"] > .ef { grid-template-columns: subgrid; }
+.estado:not([style*="--n:5"]) .ef { display: flex; flex-wrap: wrap; } .estado:not([style*="--n:5"]) .ef > span:first-child { flex: 1 1 110px; } .estado:not([style*="--n:5"]) .ef > .num { margin-left: auto; }
+.renglon { flex-wrap: wrap; } .renglon > span:first-child { flex: 1 1 100px; min-width: 0; } .renglon > .num { margin-left: auto; white-space: nowrap; } .renglon small, .ley small { overflow-wrap: anywhere; }
+.bal { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.largo { letter-spacing: -.01em; } .tarea b { overflow-wrap: anywhere; }
+@media (max-width: 400px) { .ley .largo, .tabla .largo, .marco .largo, .renglon:not(.gran) .largo { font-size: .8125rem; } .tarea span { min-width: 0; } .det td .et { white-space: normal; } .det .marco td { overflow-wrap: anywhere; } }
+@media (max-width: 480px) { .renglon:has(.largo) > span:first-child { flex-basis: 150px; } .renglon:has(.mudo):has(.largo) > span:first-child { flex-basis: 100%; } .renglon:has(.largo) > :last-child { margin-left: auto; } }
+@media (min-width: 700px) and (max-width: 1000px) { .marco .largo { font-size: .75rem; letter-spacing: -.02em; } .marco:has(.largo) :is(th, td) { padding-inline: 5px; } }

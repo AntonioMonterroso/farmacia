@@ -5,6 +5,15 @@
   U.Q = n => (n < 0 ? '-' : '') + 'Q\u00a0' + f2.format(Math.abs(n || 0));
   U.num = n => { const x = D.r2(n), v = f2.format(Math.abs(x)); return x < 0 ? `(${v})` : v; };
   U.n = n => f0.format(n || 0);
+  U.ajusta = raiz => {
+    const l = [...raiz.querySelectorAll('.num, b, strong')].filter(x => !x.children.length && /^[-(]?(Q\s)?[\d,]{9,}\.\d\d\)?$/.test(x.textContent.trim()));
+    l.forEach(x => {
+      if (x.textContent.length > 15) x.classList.add('largo');
+      const p = x.parentElement, s = getComputedStyle(p), hay = p.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); if (!hay || s.display === 'inline') return;
+      const r = document.createRange(); r.selectNodeContents(x); x.style.whiteSpace = 'nowrap'; const w = r.getBoundingClientRect().width;
+      if (w > hay) x.style.fontSize = Math.max(11, Math.floor(parseFloat(getComputedStyle(x).fontSize) * hay / w * 10 - 1) / 10) + 'px';
+    });
+  };
   const dd = n => String(n).padStart(2, '0');
   U.fecha = t => { if (!t) return '—'; const d = new Date(t); return `${dd(d.getDate())}/${dd(d.getMonth() + 1)}/${d.getFullYear()}`; };
   U.hora = t => { const d = new Date(t); return `${dd(d.getHours())}:${dd(d.getMinutes())}`; };
@@ -80,12 +89,12 @@
     h.pintar = () => {
       const act = document.activeElement, id = act && capa.contains(act) ? act.id : '', sel = id && act.selectionStart, sc = capa.querySelector('.cuerpo'), y = sc ? sc.scrollTop : 0, ant = sc ? Mov.antes(capa) : null;
       capa.innerHTML = `<section class="hoja" role="dialog" aria-modal="true" aria-label="${e(o.t)}" style="--ancho:${o.ancho || 540}px;${sc ? 'animation:none' : ''}"><header>${o.ic ? `<i class="h-ic ${o.mal ? 'mal' : ''}">${U.ic(o.ic)}</i>` : ''}<div><h2>${e(o.t)}</h2>${o.s ? `<p>${e(o.s)}</p>` : ''}</div>${U.icono('x', '_x', '', 'Cerrar esta ventana')}</header><div class="cuerpo">${o.cuerpo(h)}</div>${o.pie ? `<footer>${o.pie(h)}</footer>` : ''}</section>`;
-      capa.querySelector('.cuerpo').scrollTop = y; Mov.despues(capa, ant);
+      capa.querySelector('.cuerpo').scrollTop = y; if (capa.isConnected) U.ajusta(capa); Mov.despues(capa, ant);
       if (id) { const n = capa.querySelector('#' + CSS.escape(id)); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(sel, sel); } catch (x) { return; } } }
     };
     h.cerrar = () => { const i = pila.indexOf(h); if (i < 0) return; pila.splice(i, 1); capa.classList.add('sale'); capa.inert = true; setTimeout(() => capa.remove(), Mov.nivel() ? 190 : 0); if (!pila.length) document.body.style.overflow = ''; if (volver && volver.isConnected) volver.focus({ preventScroll: true }); if (o.alCerrar) o.alCerrar(); };
     capa.addEventListener('dblclick', x => { if (x.target === capa) h.cerrar(); });
-    h.pintar(); document.body.appendChild(capa); document.body.style.overflow = 'hidden'; pila.push(h);
+    h.pintar(); document.body.appendChild(capa); U.ajusta(capa); document.body.style.overflow = 'hidden'; pila.push(h);
     const p = capa.querySelector(matchMedia('(pointer: fine)').matches ? '.cuerpo input, .cuerpo textarea, footer .pri, header .icono' : 'header .icono'); if (p) p.focus({ preventScroll: true });
     return h;
   };

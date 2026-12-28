@@ -64,7 +64,7 @@
     doc.style.setProperty('--alto', raiz.querySelector('.mt').offsetHeight + 'px'); if (recien) { const b = document.getElementById('menu-b'); b.setAttribute('aria-expanded', 'false'); void b.offsetWidth; b.setAttribute('aria-expanded', 'true'); } recien = false;
     document.title = `${m ? D.MOD[m].t : 'Sin pantallas'} · ${yo.t} · ${M.db.config.nombre}`;
     const nl = raiz.querySelector('.lineas'); if (nl) nl.scrollTop = ty; const nd = raiz.querySelector('.lado'); if (nd) nd.scrollTop = ly;
-    if (V && V.tras) V.tras(nueva); if (nueva) scrollTo(0, 0); else { scrollTo(0, y); Mov.despues(raiz, ant); if (fid) { const n = document.getElementById(fid); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(sel, sel); } catch (x) { return; } } } }
+    U.ajusta(raiz); if (V && V.tras) V.tras(nueva); if (nueva) scrollTo(0, 0); else { scrollTo(0, y); Mov.despues(raiz, ant); if (fid) { const n = document.getElementById(fid); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(sel, sel); } catch (x) { return; } } } }
   };
   const repisa = `<div class="repisa" aria-hidden="true">${[['tableta', '.72 .09 184'], ['botella', '.78 .09 82'], ['frasco', '.7 .08 235'], ['cápsula', '.72 .09 25'], ['tubo', '.72 .07 300']].map(([f, c]) => EMPAQUE(f).replace('<svg', `<svg style="--c:oklch(${c})"`)).join('')}</div>`;
   function entrada() {
