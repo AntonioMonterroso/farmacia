@@ -78,12 +78,12 @@
     const capa = document.createElement('div'), volver = document.activeElement; capa.className = 'capa'; capa.style.zIndex = ++zi;
     const h = { f: o.f || {}, acc: o.acc || {}, el: capa };
     h.pintar = () => {
-      const act = document.activeElement, id = act && capa.contains(act) ? act.id : '', sel = id && act.selectionStart, sc = capa.querySelector('.cuerpo'), y = sc ? sc.scrollTop : 0;
+      const act = document.activeElement, id = act && capa.contains(act) ? act.id : '', sel = id && act.selectionStart, sc = capa.querySelector('.cuerpo'), y = sc ? sc.scrollTop : 0, ant = sc ? Mov.antes(capa) : null;
       capa.innerHTML = `<section class="hoja" role="dialog" aria-modal="true" aria-label="${e(o.t)}" style="--ancho:${o.ancho || 540}px;${sc ? 'animation:none' : ''}"><header>${o.ic ? `<i class="h-ic ${o.mal ? 'mal' : ''}">${U.ic(o.ic)}</i>` : ''}<div><h2>${e(o.t)}</h2>${o.s ? `<p>${e(o.s)}</p>` : ''}</div>${U.icono('x', '_x', '', 'Cerrar esta ventana')}</header><div class="cuerpo">${o.cuerpo(h)}</div>${o.pie ? `<footer>${o.pie(h)}</footer>` : ''}</section>`;
-      capa.querySelector('.cuerpo').scrollTop = y;
+      capa.querySelector('.cuerpo').scrollTop = y; Mov.despues(capa, ant);
       if (id) { const n = capa.querySelector('#' + CSS.escape(id)); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(sel, sel); } catch (x) { return; } } }
     };
-    h.cerrar = () => { const i = pila.indexOf(h); if (i < 0) return; pila.splice(i, 1); capa.classList.add('sale'); setTimeout(() => capa.remove(), 140); if (!pila.length) document.body.style.overflow = ''; if (volver && volver.isConnected) volver.focus({ preventScroll: true }); if (o.alCerrar) o.alCerrar(); };
+    h.cerrar = () => { const i = pila.indexOf(h); if (i < 0) return; pila.splice(i, 1); capa.classList.add('sale'); capa.inert = true; setTimeout(() => capa.remove(), Mov.nivel() ? 190 : 0); if (!pila.length) document.body.style.overflow = ''; if (volver && volver.isConnected) volver.focus({ preventScroll: true }); if (o.alCerrar) o.alCerrar(); };
     capa.addEventListener('dblclick', x => { if (x.target === capa) h.cerrar(); });
     h.pintar(); document.body.appendChild(capa); document.body.style.overflow = 'hidden'; pila.push(h);
     const p = capa.querySelector(matchMedia('(pointer: fine)').matches ? '.cuerpo input, .cuerpo textarea, footer .pri, header .icono' : 'header .icono'); if (p) p.focus({ preventScroll: true });

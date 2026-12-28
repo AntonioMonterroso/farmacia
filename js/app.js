@@ -43,7 +43,7 @@
   const reparte = () => { const ps = A.partes(), solo = ps.filter(([t, ms]) => ps.length > 1 && ms.length === 1 && (!t || D.MOD[ms[0]].t === t)), gs = ps.filter(x => !solo.includes(x)), cols = []; let chica = null; gs.forEach(g => { if (gs.length < 4 || g[1].length > 3) cols.push([g]); else if (chica) chica.push(g); else cols.push(chica = [g]); }); return { solo, cols }; };
   const pantallas = () => { const c = cuentas(), { solo, cols } = reparte(); return (solo.length ? `<div class="m-solo">${solo.map(x => enlaceM(x[1][0], c)).join('')}</div>` : '') + `<div class="m-cols" style="--n:${cols.length}">${cols.map(col => `<div class="m-col">${col.map(g => grupoM(g, c)).join('')}</div>`).join('')}</div>`; };
   let mapa = false, recien = false, hojaM = null;
-  const cerrarMapa = () => { mapa = false; const x = document.querySelector('.mapa-m'), b = document.getElementById('menu-b'); if (x) setTimeout(() => x.remove()); if (b) b.setAttribute('aria-expanded', 'false'); };
+  const cerrarMapa = () => { mapa = false; const x = document.querySelector('.mapa-m'), b = document.getElementById('menu-b'); if (x) { x.classList.add('sale'); x.inert = true; setTimeout(() => x.remove(), Mov.nivel() ? 130 : 0); } if (b) b.setAttribute('aria-expanded', 'false'); };
   const placa = (p, act) => `<button type="button" class="placa" data-p="${p.id}" data-a="entrar" data-id="${p.id}" ${p.id === act ? 'aria-current="true"' : ''} title="Entrar como ${e(p.t)}"><i>${U.ic(p.ic)}</i><b>${e(p.t)}</b><small>${e(p.d)}</small></button>`;
   const elSuc = v => `<div class="el-suc"><h2>¿En qué sucursal?</h2><p class="mudo peq">Para Ventas e Inventario. Contabilidad ve las cuatro.</p>${U.chips('suc', D.SUC.map(s => [s.id, s.corto]), v, 'Trabajar en')}</div>`;
   const placas = act => `<div class="siss">${D.SISTEMAS.map(s => `<section class="sis" style="--n:${s.p.length}" aria-label="Sistema de ${s.t}"><header>${U.ic(s.ic)}<h2>${e(s.t)}</h2><small>${e(s.d)}</small></header><div class="placas">${s.p.map(i => placa(D.PUESTOS.find(p => p.id === i), act)).join('')}</div></section>`).join('')}</div>`;
@@ -53,18 +53,18 @@
     if (!A.puesto) { actual = ''; delete doc.dataset.p; raiz.innerHTML = entrada(); document.title = `${M.db.config.nombre} · Entrada`; return; }
     doc.dataset.p = A.puesto;
     const yo = A.yo(), ms = A.mods(); let m = A.ruta().m; if (!ms.includes(m)) m = A.menu()[0];
-    const V = A.V[m], nueva = actual !== m, mueve = A.mueve; A.mueve = false; actual = m; A.mod = m; if (nueva) mapa = false;
+    const V = A.V[m], nueva = actual !== m, ant = nueva ? null : Mov.antes(raiz); actual = m; A.mod = m; if (nueva) mapa = false;
     const act = document.activeElement, fid = act && act.id && raiz.contains(act) ? act.id : '', sel = fid ? act.selectionStart : 0, y = scrollY, tl = raiz.querySelector('.lineas'), ty = tl ? tl.scrollTop : 0, ll = raiz.querySelector('.lado'), ly = ll ? ll.scrollTop : 0;
     const c = cuentas(), ps = A.partes(), g = ps.find(x => x[1].includes(m)) || ps[0], movil = A.movil(), otras = A.menu().filter(x => x !== m), nm = m ? D.MOD[m].t : '';
     const osc = Tema.oscuro(), rama = V && !V.todas && !A.fija() ? U.lista('suc', D.SUC.map(s => [s.id, s.nombre]), A.S.suc, { t: 'Cambiar de sucursal' }) : `<span class="rama">${U.ic('store')}${A.fija() ? e(A.suc(A.S.suc).nombre) : 'Las cuatro sucursales'}</span>`;
     const acc = marco ? sol(osc ? 'sun' : 'moon', 'tema', 'Cambiar colores', osc ? 'Pasar a modo claro' : 'Pasar a modo oscuro') : sol('arrow-left-right', 'cambiar', 'Cambiar de puesto', 'Ver los ocho puestos y entrar como otro') + sol('palette', 'gustos', 'Su pantalla', 'Elegir letra, colores claros u oscuros y forma de vender');
     const boton = otras.length ? `<button type="button" class="bm ${movil ? '' : 'solo-m'}" id="menu-b" data-a="menu" ${movil ? 'aria-haspopup="dialog"' : `aria-expanded="${mapa}"`} title="${mapa && !movil ? 'Cerrar el menú' : 'Abrir el menú con todas las pantallas'}">${movil ? `${U.ic(D.MOD[m].ic)}<span>${g[0] && g[0] !== nm ? `<small>${e(g[0])}</small>` : ''}<b>${e(nm)}</b></span>${cu(c, otras)}<em>${U.ic('menu')}Menú</em>` : `<i class="rayas" aria-hidden="true"><u></u><u></u><u></u></i><b>Menú</b>${cu(c, otras)}`}</button>` : '', donde = !movil && m ? `<div class="donde">${U.ic(D.MOD[m].ic)}<span>${g[0] && g[0] !== nm ? `<small>${e(g[0])}</small>` : ''}<b>${e(nm)}</b></span></div>` : '';
     raiz.innerHTML = `<div class="app"><header class="mt"><div class="fila1"><div class="yo"><i>${U.ic(yo.ic)}</i><span><strong>${e(yo.t)}</strong><small>${rot(yo.id)}</small></span></div>${movil || !boton ? '' : `<div class="abre-m">${boton}${mapa ? `<nav class="mapa-m ${recien ? 'abre' : ''}" style="--n:${reparte().cols.length}" aria-label="Todas las pantallas"><p class="m-t">¿A dónde quiere ir?</p>${pantallas()}</nav>` : ''}</div>`}${donde}<i class="hueco"></i>${rama}<div class="acc-m">${acc}</div></div></header>
-    <main class="vista ${nueva ? 'entra' : ''} ${mueve ? 'mueve' : ''}" id="vista">${m ? (V.todas || M.enRed(A.S.suc) ? '' : `<div class="franja">${U.ic('wifi-off')}<span><b>${e(A.suc(A.S.suc).corto)} está sin internet.</b> Siga trabajando: todo queda guardado aquí y sube al volver.</span></div>`) + (A.tiraCorr ? A.tiraCorr(m) : '') + V.html() : `<h1>Sin pantallas</h1><p>Este puesto no tiene permisos. Pídale a Administración que le active una pantalla.</p>`}</main>${movil && boton ? `<nav class="barra-m" aria-label="Menú">${boton}</nav>` : ''}</div>`;
-    doc.style.setProperty('--alto', raiz.querySelector('.mt').offsetHeight + 'px'); recien = false;
+    <main class="vista ${nueva ? 'entra' : ''}" id="vista">${m ? (V.todas || M.enRed(A.S.suc) ? '' : `<div class="franja">${U.ic('wifi-off')}<span><b>${e(A.suc(A.S.suc).corto)} está sin internet.</b> Siga trabajando: todo queda guardado aquí y sube al volver.</span></div>`) + (A.tiraCorr ? A.tiraCorr(m) : '') + V.html() : `<h1>Sin pantallas</h1><p>Este puesto no tiene permisos. Pídale a Administración que le active una pantalla.</p>`}</main>${movil && boton ? `<nav class="barra-m" aria-label="Menú">${boton}</nav>` : ''}</div>`;
+    doc.style.setProperty('--alto', raiz.querySelector('.mt').offsetHeight + 'px'); if (recien) { const b = document.getElementById('menu-b'); b.setAttribute('aria-expanded', 'false'); void b.offsetWidth; b.setAttribute('aria-expanded', 'true'); } recien = false;
     document.title = `${m ? D.MOD[m].t : 'Sin pantallas'} · ${yo.t} · ${M.db.config.nombre}`;
     const nl = raiz.querySelector('.lineas'); if (nl) nl.scrollTop = ty; const nd = raiz.querySelector('.lado'); if (nd) nd.scrollTop = ly;
-    if (V && V.tras) V.tras(nueva); if (nueva) scrollTo(0, 0); else { scrollTo(0, y); if (fid) { const n = document.getElementById(fid); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(sel, sel); } catch (x) { return; } } } }
+    if (V && V.tras) V.tras(nueva); if (nueva) scrollTo(0, 0); else { scrollTo(0, y); Mov.despues(raiz, ant); if (fid) { const n = document.getElementById(fid); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(sel, sel); } catch (x) { return; } } } }
   };
   const repisa = `<div class="repisa" aria-hidden="true">${[['tableta', '.72 .09 184'], ['botella', '.78 .09 82'], ['frasco', '.7 .08 235'], ['cápsula', '.72 .09 25'], ['tubo', '.72 .07 300']].map(([f, c]) => EMPAQUE(f).replace('<svg', `<svg style="--c:oklch(${c})"`)).join('')}</div>`;
   function entrada() {
@@ -84,7 +84,7 @@
     },
     entrar(id) { A.puesto = id; ses.set('fd.puesto', id); A.S = { suc: A.S.suc }; const m = A.menu()[0]; if (location.hash === '#/' + m) A.pintar(); else location.hash = '#/' + m; },
     salir() { A.puesto = ''; ses.set('fd.puesto', ''); history.replaceState(null, '', location.pathname + location.search); A.pintar(); scrollTo(0, 0); },
-    tema() { Tema.cambiar(); A.pintar(); },
+    tema() { Mov.tema(() => { Tema.cambiar(); A.pintar(); }); },
     pg(id) { const [k, n] = id.split('|'); A.poner('pg' + k, n); },
     ir(id) { const [m, k, v] = id.split('|'); if (k) A.S[k] = v; if (location.hash === '#/' + m) A.pintar(); else location.hash = '#/' + m; }
   };
@@ -98,7 +98,7 @@
     const en = ev.target.closest('a[href^="#/"]'); if (en && hojaM) hojaM.cerrar();
     if (mapa && !ev.target.closest('#menu-b') && (en || !ev.target.closest('.mapa-m'))) cerrarMapa();
     const p = ev.target.closest('[data-pon]'); const h = U.pila.find(x => x.el.contains(ev.target));
-    if (p) { if (h) { h.f[p.dataset.pon] = p.dataset.v; if (h.alPoner) h.alPoner(p.dataset.pon, p.dataset.v); h.pintar(); } else { if (p.dataset.mv) A.mueve = true; A.poner(p.dataset.pon, p.dataset.v); } return; }
+    if (p) { if (h) { h.f[p.dataset.pon] = p.dataset.v; if (h.alPoner) h.alPoner(p.dataset.pon, p.dataset.v); h.pintar(); } else { A.poner(p.dataset.pon, p.dataset.v); } return; }
     const b = ev.target.closest('[data-a]'); if (!b || b.disabled) return;
     if (b.tagName === 'TR' && ev.target.closest('button, input, a')) return;
     const a = b.dataset.a, id = b.dataset.id;
