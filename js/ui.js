@@ -3,6 +3,7 @@
   const e = U.esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const f2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), f0 = new Intl.NumberFormat('en-US');
   U.Q = n => (n < 0 ? '-' : '') + 'Q\u00a0' + f2.format(Math.abs(n || 0));
+  U.num = n => { const x = D.r2(n), v = f2.format(Math.abs(x)); return x < 0 ? `(${v})` : v; };
   U.n = n => f0.format(n || 0);
   const dd = n => String(n).padStart(2, '0');
   U.fecha = t => { if (!t) return '—'; const d = new Date(t); return `${dd(d.getDate())}/${dd(d.getMonth() + 1)}/${d.getFullYear()}`; };

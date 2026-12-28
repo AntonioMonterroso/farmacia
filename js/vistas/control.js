@@ -24,7 +24,7 @@
   const cierre = a => `<div style="margin-top:14px"><h3>Cierre del ${U.fecha(a.f)}</h3>${U.reng('Fondo inicial', Q(a.fondo))}${U.reng('Cobrado en efectivo', Q(a.ef))}${a.sal ? U.reng('Salidas de efectivo', Q(-a.sal)) : ''}${U.reng('Debía haber', Q(a.esperado))}${U.reng('Contado', Q(a.contado))}${U.reng('Diferencia', a.dif ? `<span class="rojo">${dif$(a.dif)}</span>` : 'Cuadra', 'gran')}${a.nota ? `<p class="mudo peq">Nota de caja: ${e(a.nota)}</p>` : ''}</div>`;
   const partes = v => { const o = r2(v.v - v.e - v.k), g = r2((v.v - v.x) / 1.12); return `${U.reng('En efectivo', Q(v.e))}${U.reng('Tarjeta y transferencia', Q(o))}${U.reng('Al crédito', Q(v.k))}${U.reng('Total', Q(v.v), 'gran')}<h3 style="margin-top:14px">Para la SAT</h3>${U.reng('Exento', Q(v.x))}${U.reng('Gravado, sin IVA', Q(g))}${U.reng('IVA', Q(v.v - v.x - g))}`; };
   const facL = l => l.map(v => `<button type="button" class="fila-b" data-a="fac" data-id="${v.id}" title="Ver la factura ${v.id}"><span><b>${v.id}</b><small>${U.hora(v.t)}, ${e(v.nombre)}</small></span><b class="num">${Q(v.total)}</b>${U.ic('chevron-right')}</button>`).join('');
-  const CTA = () => M.GASTOS.filter(c => c !== 'Planilla').map(c => [c, c]);
+  const CTA = () => A.opsCta([6]);
   const VER = {
     ventas: r => { const l = M.ventas().filter(v => v.suc === r.s && M.inicioDia(v.t) === r.f).sort((a, b) => b.t - a.t); return [`Vendido`, `${partes(r.v)}<h3 style="margin-top:14px">Últimas facturas</h3>${facL(l.slice(0, 5)) || '<p class="mudo peq">De los días de ejemplo solo se guarda el total.</p>'}`, l.length ? U.btn('Ver todas las facturas', 'todas', '', { d: 'Abrir las facturas de esta sucursal' }) : '']; },
     sat: r => ['Facturas en la SAT', r.locales.length ? U.nota('Se vendieron sin internet. Suben y se certifican solas cuando la sucursal vuelva a conectarse.', 'cuida', 'wifi-off') + facL(r.locales) : r.filas[0].mal ? U.nota('La sucursal está sin internet. Lo que venda ahora sube al volver.', 'cuida', 'wifi-off') : U.nota(r.v.n ? `${u(r.v.n, 'factura certificada', 'facturas certificadas')}. No queda nada por subir.` : 'No hubo ventas ese día.', '', 'circle-check'), ''],
@@ -56,7 +56,7 @@
     b.arqueos.filter(a => a.dif && !b.correcciones.some(c => c.ref === a.id)).forEach(a => add(a.suc, 'mal', 'banknote', `${dif$(a.dif)} en caja`, `Cierre del ${U.fecha(a.f)}`, 'revisar', `caja|${a.suc}|${a.f}`, 'Revisar'));
     b.turnos_caja.filter(t => t.estado === 'abierto' && M.inicioDia(t.abre) < hoy() && !viva(`dia|${t.suc}|${M.inicioDia(t.abre)}`)).forEach(t => add(t.suc, 'mal', 'clock', 'Caja sin cerrar', `Abierta desde el ${U.fecha(t.abre)}`, 'revisar', `caja|${t.suc}|${M.inicioDia(t.abre)}`, 'Revisar'));
     b.arqueos.filter(a => !a.boleta && a.contado > a.fondo && !viva('bol|' + a.id)).forEach(a => add(a.suc, 'cuida', 'landmark', 'Falta la boleta del depósito', `${Q(a.contado - a.fondo)} del ${U.fecha(a.f)}`, 'revisar', `boleta|${a.suc}|${a.f}`, 'Anotar'));
-    sinC().forEach(g => add(g.suc || '', 'cuida', 'receipt', g.txt, `${Q(g.monto)}, sin cuenta en los libros`, g.suc ? 'revisar' : 'ir', g.suc ? `gastos|${g.suc}|${M.inicioDia(g.t)}` : 'libros|vl|revisar', 'Aprobar'));
+    sinC().forEach(g => add(g.suc || '', 'cuida', 'receipt', g.txt, `${Q(g.monto)}, sin cuenta en los libros`, g.suc ? 'revisar' : 'ir', g.suc ? `gastos|${g.suc}|${M.inicioDia(g.t)}` : 'mes|mp|clasifica', 'Aprobar'));
     SUC.forEach(s => {
       const p = M.pendientes(s.id), ve = vencidos(s.id), tr = vienen(s.id).filter(t => t.t < hoy());
       if (p.length || !M.enRed(s.id)) add(s.id, 'cuida', 'wifi-off', p.length ? `${u(p.length, 'factura', 'facturas')} por subir a la SAT` : 'Sin internet', 'Suben solas cuando vuelva la conexión', 'revisar', `sat|${s.id}|${hoy()}`, 'Ver');
@@ -66,8 +66,8 @@
     });
     const pv = b.por_pagar.filter(p => !p.pagado && p.vence < hoy());
     if (pv.length) add('', 'mal', 'file-text', u(pv.length, 'factura de proveedor vencida', 'facturas de proveedor vencidas'), Q(pv.reduce((a, p) => a + p.monto, 0)), 'ir', 'compras|vc|cada-pagar', 'Ver');
-    if (b.iva_ant && b.iva_ant.monto && !b.iva_ant.pago) add('', 'mal', 'landmark', 'IVA del mes anterior sin pagar', Q(b.iva_ant.monto), 'ir', 'libros|vl|revisar', 'Ver');
-    b.cierres.filter(c => !c.aprob).forEach(c => add('', 'cuida', 'lock', `Cierre de ${U.MES[+c.mes.split('-')[1] - 1].toLowerCase()} por aprobar`, 'El mes ya terminó', 'ir', 'libros|vl|revisar', 'Ver'));
+    if (b.iva_ant && b.iva_ant.monto && !b.iva_ant.pago) add('', 'mal', 'landmark', 'IVA del mes anterior sin pagar', Q(b.iva_ant.monto), 'ir', 'mes|mp|pagos', 'Ver');
+    b.cierres.filter(c => !c.aprob).forEach(c => add('', 'cuida', 'lock', `Cierre de ${U.MES[+c.mes.split('-')[1] - 1].toLowerCase()} por aprobar`, 'El mes ya terminó', 'ir', 'mes|mp|cierre', 'Ver'));
     const o = { mal: 0, cuida: 1, '': 2 }; return l.sort((x, y) => o[x.c] - o[y.c]);
   };
 

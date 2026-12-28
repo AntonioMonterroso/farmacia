@@ -64,15 +64,15 @@
     { id: 'v3', nombre: 'Laboratorio C', dias: 30, entrega: 5 }, { id: 'v4', nombre: 'Distribuidora D', dias: 15, entrega: 1 }
   ];
   const MOD = {
-    inicio: { t: 'Hoy', ic: 'house' }, mostrador: { t: 'Vender', ic: 'scan-barcode' }, caja: { t: 'Cobrar', ic: 'banknote' },
-    facturas: { t: 'Facturas', ic: 'receipt' }, domicilios: { t: 'Domicilios', ic: 'bike' }, inventario: { t: 'Existencias', ic: 'boxes' }, compras: { t: 'Compras', ic: 'truck' },
-    recetas: { t: 'Recetas', ic: 'clipboard-list' }, asistente: { t: 'Asistente', ic: 'stethoscope' }, clientes: { t: 'Clientes', ic: 'users' },
-    equipo: { t: 'Equipo', ic: 'user-round' }, socios: { t: 'Socios', ic: 'pie' }, reportes: { t: 'Reportes', ic: 'chart-column' },
-    libros: { t: 'Libros', ic: 'scroll-text' }, control: { t: 'Control', ic: 'circle-check' }, detalle: { t: 'Por sucursal', ic: 'store' }, sucursales: { t: 'Conexión', ic: 'wifi' }, ajustes: { t: 'Ajustes', ic: 'settings' }
+    inicio: { t: 'Hoy', ic: 'house', d: 'Lo que falta hoy' }, mostrador: { t: 'Vender', ic: 'scan-barcode', d: 'Buscar, cobrar y facturar' }, caja: { t: 'Cobrar', ic: 'banknote', d: 'Cobros y cierre' },
+    facturas: { t: 'Facturas', ic: 'receipt', d: 'Facturas y notas de crédito' }, domicilios: { t: 'Domicilios', ic: 'bike', d: 'Pedidos por entregar' }, inventario: { t: 'Existencias', ic: 'boxes', d: 'Productos, lotes y conteo' }, compras: { t: 'Compras', ic: 'truck', d: 'Pedidos y por pagar' },
+    recetas: { t: 'Recetas', ic: 'clipboard-list', d: 'Validar y controlados' }, asistente: { t: 'Asistente', ic: 'stethoscope', d: 'Qué ofrecer y cuándo no' }, clientes: { t: 'Clientes', ic: 'users', d: 'Puntos y crédito' },
+    equipo: { t: 'Equipo', ic: 'user-round', d: 'Horarios y permisos' }, socios: { t: 'Socios', ic: 'pie', d: 'Lo de cada socio' }, reportes: { t: 'Reportes', ic: 'chart-column', d: 'Ventas y ganancia' },
+    libros: { t: 'Libros', ic: 'scroll-text', d: 'Resultados, partidas e IVA' }, mes: { t: 'Mes contable', ic: 'book-open-check', d: 'La contabilidad, por pasos' }, control: { t: 'Control', ic: 'circle-check', d: 'El cierre de cada día' }, detalle: { t: 'Por sucursal', ic: 'store', d: 'Una sucursal a fondo' }, sucursales: { t: 'Conexión', ic: 'wifi', d: 'Quién tiene internet' }, ajustes: { t: 'Ajustes', ic: 'settings', d: 'Nombre, límites y pantalla' }
   };
   const GRUPOS = [
     { id: 'hoy', t: 'Hoy', ic: 'house', m: ['inicio'] }, { id: 'ventas', t: 'Ventas', ic: 'receipt', m: ['mostrador', 'caja', 'facturas', 'domicilios', 'recetas', 'asistente', 'clientes'] },
-    { id: 'inventario', t: 'Inventario', ic: 'boxes', m: ['inventario', 'compras'] }, { id: 'conta', t: 'Contabilidad', ic: 'landmark', m: ['control', 'detalle', 'libros', 'socios', 'reportes'] },
+    { id: 'inventario', t: 'Inventario', ic: 'boxes', m: ['inventario', 'compras'] }, { id: 'conta', t: 'Contabilidad', ic: 'landmark', m: ['mes', 'control', 'detalle', 'libros', 'socios', 'reportes'] },
     { id: 'sucursales', t: 'Sucursales', ic: 'store', m: ['sucursales', 'equipo', 'ajustes'] }
   ];
   const SISTEMAS = [
@@ -88,7 +88,7 @@
     { id: 'regente', t: 'Regente', ic: 'shield-check', d: 'Valida recetas, controlados y cadena de frío', m: ['recetas', 'asistente', 'inventario', 'clientes'] },
     { id: 'bodega', t: 'Bodega', ic: 'boxes', d: 'Lleva lotes, vencimientos, pedidos y conteo', m: ['inventario', 'compras'] },
     { id: 'reparto', t: 'Repartidor', ic: 'bike', d: 'Entrega y cobra en la ruta', m: ['domicilios'] },
-    { id: 'conta', t: 'Contabilidad', ic: 'landmark', yo: 'Contador 1', d: 'Controla las cuatro sucursales, libros e IVA', m: ['control', 'detalle', 'sucursales', 'libros', 'socios', 'compras', 'reportes'] }
+    { id: 'conta', t: 'Contabilidad', ic: 'landmark', yo: 'Contador 1', d: 'Controla las cuatro sucursales, libros e IVA', m: ['mes', 'control', 'detalle', 'sucursales', 'libros', 'socios', 'compras', 'reportes'] }
   ];
   const CHOQUES = [
     [['Ibuprofeno', 'Diclofenaco', 'Naproxeno'], ['Losartán', 'Enalapril'], 'El antiinflamatorio puede bajar el efecto de la medicina para la presión.'],
